@@ -110,34 +110,35 @@
         </div>
         <div class="peer-context"><strong id="peer-performance-level">挑戰等級 —</strong><span id="peer-status-text">近 90 天內個人最佳有效紀錄</span></div>
         <p class="peer-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span id="peer-note-text">綜合參考完成時間與正確情況。</span></p>
-        <small class="peer-updated" id="peer-updated">資料每日更新一次</small>
+        <small class="peer-updated" id="peer-updated">同齡參考資料每日更新</small>
       </article>
 
       <div class="record-chart-card">
         <div class="record-card-heading">
           <div>
             <h3>近期完成時間</h3>
-            <p>右側是最近一次，每個點都標示挑戰等級</p>
+            <p>近 90 天，最多顯示最新 10 筆</p>
           </div>
-          <div class="chart-scroll-hint">較早 → 最近</div>
+          <div class="chart-scroll-hint" id="chart-order-hint">較早 → 最近</div>
         </div>
-        <div class="record-chart-scroll" aria-label="最近 10 次完成時間折線圖">
+        <p class="record-empty" id="chart-empty" hidden>近 90 天尚無完成紀錄</p>
+        <div class="record-chart-scroll">
           <svg id="record-chart" role="img" aria-labelledby="chart-title chart-description" viewBox="0 0 360 180" preserveAspectRatio="xMidYMid meet">
             <title id="chart-title">近期完成時間折線圖</title>
-            <desc id="chart-description">顯示最近三個月內最多十筆完成秒數，每個資料點皆標示挑戰等級，右側為最近一次。</desc>
+            <desc id="chart-description">近 90 天，最多顯示最新 10 筆完成紀錄。每筆標示挑戰等級，從左到右由較早到最近。</desc>
           </svg>
         </div>
-        <p class="record-comparison-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 圖中的「1級、2級、3級」代表挑戰等級；不同等級的內容不同，完成時間不直接比較。</p>
+        <p class="record-comparison-note" id="record-comparison-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 圖中的「1級、2級、3級」代表挑戰等級；不同等級的內容不同，完成時間不直接比較。</p>
       </div>
 
       <div class="record-list-card">
         <div class="record-card-heading">
           <div>
             <h3>最近互動紀錄</h3>
-            <p>顯示最近三個月內最多 10 筆完成紀錄，最新紀錄列於最上方</p>
+            <p>近 90 天，最多顯示最新 10 筆，最新在上</p>
           </div>
         </div>
-        <div class="record-list-header" aria-hidden="true">
+        <div class="record-list-header" id="record-list-header" aria-hidden="true">
           <span>完成時間</span><span>挑戰等級</span><span>完成秒數</span>
         </div>
         <div class="record-list" id="record-list"></div>
@@ -169,8 +170,8 @@
       </div>
       <ol class="peer-rule-list">
         <li><strong>綜合參考：</strong>系統會將完成時間與正確情況一起納入，產生同齡參考位置，不是只看完成速度。</li>
-        <li><strong>比較條件：</strong>只比較相同互動項目、相同挑戰等級與相同年齡區間；每位會員採計近 90 天內綜合表現最佳的一筆有效紀錄。</li>
-        <li><strong>更新方式：</strong>資料每日更新一次，畫面顯示前一日更新日期。</li>
+        <li><strong>比較條件：</strong>只比較相同互動項目、相同挑戰等級與相同年齡區間的紀錄。同齡參考資料取每位會員近 90 天內綜合表現最佳的一筆有效紀錄。</li>
+        <li><strong>更新方式：</strong>個人成績取近 90 天內（含今天）的最佳有效紀錄。同齡參考資料每日更新，採計至前一天。</li>
       </ol>
       <p class="peer-modal-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span>此結果僅供互動參考，不代表認知能力或健康狀況；不同挑戰等級不直接比較。</span></p>
       <button class="records-modal-close" type="button" data-close-modal="modal-peer-info">我知道了</button>

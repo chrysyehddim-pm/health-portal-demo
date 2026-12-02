@@ -45,11 +45,15 @@
 同齡互動參考卡片可透過 `prState` 網址參數檢查不同前端狀態；參數可與 `stage=p16` 同時使用：
 
 - `records.html` 或 `records.html?prState=ready`：正常顯示同齡參考結果。
-- `records.html?prState=no-record`：近 90 天沒有個人有效紀錄。
-- `records.html?prState=pending`：今日紀錄等待下一次排程納入。
+- `records.html?scenario=new`：全新玩家，本月與歷史挑戰次數皆為 0。
+- `records.html?scenario=inactive`：四個項目近 90 天無完成紀錄，本月統計為 0，保留歷史日期與次數（舊網址 `?prState=no-record` 也可預覽）。
+- `records.html?scenario=one-empty`：眼力極限考驗沒有紀錄，切換其他項目可看正常畫面，本月總覽仍反映其他項目。
+- `records.html?prState=pending`：同齡參考資料更新中，使用上次成功更新的參考資料。
 - `records.html?prState=insufficient`：個人有紀錄，但同條件參考資料不足。
 - `records.html?prState=missing-age`：缺少年齡區間資料。
 - `records.html?prState=delayed`：每日排程延遲，保留最近一次成功更新結果。
+
+圖表與列表共用同一批完成紀錄，以模擬資料基準日（台灣時間，含當日）往回取 90 個日曆日，最多取最新 10 筆。「最近一次互動日期」顯示歷來最近日期。PR 百分比為假資料，正式採計採用截至前一天的同齡參考資料及近 90 天內（含今天）的個人最佳有效紀錄。
 
 徽章情境沿用同一份 HTML 與 JavaScript，透過 `stage=p16` 網址參數隱藏切換，會員畫面不提供切換按鈕，避免維護兩份重複頁面。紀錄頁只預覽「最近取得」與「最接近完成」各 1 枚；若沒有符合項目，依資料順序補足 2 枚。「查看全部」以彈出視窗呈現 8 枚徽章，點選後可再查看取得方式與進度。
 

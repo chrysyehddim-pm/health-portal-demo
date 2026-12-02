@@ -1,15 +1,28 @@
 (function(){
   const $ = (id) => document.getElementById(id);
   const recordsData = window.GOHEALTH_DATA?.brainRecords || {};
-  const games = Array.isArray(recordsData.games) ? recordsData.games : [];
-  const badges = Array.isArray(recordsData.badges) ? recordsData.badges : [];
+  const sampleGames = Array.isArray(recordsData.games) ? recordsData.games : [];
+  const sampleBadges = Array.isArray(recordsData.badges) ? recordsData.badges : [];
   const summary = recordsData.summary || {};
   const query = new URLSearchParams(window.location.search);
   const stage = query.get('stage') === 'p16' ? 'p16' : 'p15';
   const requestedPrState = query.get('prState') || 'ready';
-  const prState = ['ready', 'no-record', 'pending', 'insufficient', 'missing-age', 'delayed'].includes(requestedPrState)
+  const prState = ['ready', 'pending', 'insufficient', 'missing-age', 'delayed'].includes(requestedPrState)
     ? requestedPrState
     : 'ready';
+  const scenario = query.get('scenario') || (requestedPrState === 'no-record' ? 'inactive' : '');
+  const games = sampleGames.map(game => {
+    if(scenario === 'new' || (scenario === 'one-empty' && game.id === 'focus')){
+      return { ...game, records: [], totalChallenges: 0 };
+    }
+    return game;
+  });
+  const badges = scenario === 'new'
+    ? sampleBadges.map(badge => ({ ...badge, earned: false, earnedAt: null, progress: 0, cardStatus: null, progressCaption: null }))
+    : sampleBadges;
+  const sampleDate = scenario === 'inactive' ? '2026/12/10' : summary.referenceDate;
+  const dayInMs = 24 * 60 * 60 * 1000;
+  const emptyCopy = '近 90 天尚無完成紀錄';
   let selectedGameId = games[0]?.id || '';
   let feedbackTimer = null;
   let lastFocusedElement = null;
@@ -32,19 +45,13 @@
     return !record?.status || ['success', 'completed'].includes(record.status);
   }
 
-  function referenceDate(){
-    const normalized = String(summary.referenceDate || '').replaceAll('/', '-');
-    const parsed = normalized ? new Date(`${normalized}T23:59:59+08:00`) : new Date();
-    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-  }
-
-  function recentRecords(game, limit = 10){
-    const cutoff = referenceDate();
-    cutoff.setMonth(cutoff.getMonth() - 3);
-    return [...(game.records || [])]
-      .filter(record => isCompleted(record) && recordTimestamp(record) >= cutoff.getTime())
-      .sort((a, b) => recordTimestamp(b) - recordTimestamp(a))
-      .slice(0, limit);
+  function recentRecords(completed){
+    const end = recordTimestamp({ date: sampleDate }) + dayInMs;
+    const start = end - 90 * dayInMs;
+    return completed.filter(record => {
+      const timestamp = recordTimestamp(record);
+      return timestamp >= start && timestamp < end;
+    }).slice(0, 10);
   }
 
   function formatRecordTime(record){
@@ -58,8 +65,10 @@
     return parts.length === 3 ? `${parts[0]} 年 ${Number(parts[1])} 月 ${Number(parts[2])} 日` : String(date || '—');
   }
 
-  function favoriteGameThisMonth(){
-    const monthKey = String(summary.referenceDate || '').slice(0, 7);
+  function renderSummary(){
+    const monthKey = sampleDate.slice(0, 7);
+    const completed = games.flatMap(game => (game.records || []).filter(isCompleted));
+    const monthly = completed.filter(record => record.date.startsWith(monthKey));
     const ranked = games.map((game, index) => {
       const monthlyRecords = (game.records || []).filter(record => isCompleted(record) && String(record.date).startsWith(monthKey));
       return {
@@ -70,19 +79,16 @@
       };
     }).filter(game => game.count > 0)
       .sort((a, b) => b.count - a.count || b.latest - a.latest || a.index - b.index);
-    return ranked[0]?.name || '本月尚無紀錄';
+    const latest = completed.sort((a, b) => recordTimestamp(b) - recordTimestamp(a))[0];
+    $('summary-days').textContent = new Set(monthly.map(record => record.date)).size;
+    $('summary-games').textContent = monthly.length;
+    $('summary-date').textContent = latest?.date || '—';
+    $('summary-favorite').textContent = ranked[0]?.name || '本月尚無紀錄';
   }
 
   function renderStage(){
     const badgesSection = $('badges-section');
     badgesSection?.classList.toggle('hidden-view', stage !== 'p16');
-  }
-
-  function renderSummary(){
-    $('summary-days').textContent = summary.interactionDays ?? '—';
-    $('summary-games').textContent = summary.completedGames ?? '—';
-    $('summary-date').textContent = summary.lastInteractionDate || '—';
-    $('summary-favorite').textContent = favoriteGameThisMonth();
   }
 
   function renderTabs(){
@@ -142,10 +148,11 @@
     return number ? `${number}級` : '—';
   }
 
-  function renderRecentPerformance(game){
+  function renderRecentPerformance(game, hasRecentRecords){
     const performance = game.recentPerformance || {};
     const pr = Number(performance.pr);
     const updatedDate = performance.updatedAt ? formatFullDate(performance.updatedAt) : '';
+    const referenceUpdate = updatedDate ? `同齡參考資料更新：${updatedDate}` : '同齡參考資料每日更新';
     const view = {
       ready: {
         label: '你的綜合表現',
@@ -153,23 +160,23 @@
         level: levelContext(performance.level),
         status: '近 90 天內個人最佳有效紀錄',
         note: '綜合參考完成時間與正確情況。',
-        updated: updatedDate ? `資料更新：${updatedDate}` : '資料每日更新一次'
+        updated: referenceUpdate
       },
       'no-record': {
-        label: '同齡互動參考',
-        result: '目前尚無可參考紀錄',
-        level: '挑戰等級 —',
-        status: '近 90 天尚無可參考紀錄',
-        note: '完成一次互動後，將於資料更新後顯示。',
-        updated: updatedDate ? `資料更新：${updatedDate}` : '資料每日更新一次'
+        label: '',
+        result: emptyCopy,
+        level: '',
+        status: '',
+        note: '有有效完成紀錄及同齡參考資料時，即可查看。',
+        updated: ''
       },
       pending: {
         label: '你的綜合表現',
         result: Number.isFinite(pr) ? `超過約 <strong>${pr}%</strong> 的同齡參考紀錄` : '目前尚無可顯示的參考結果',
         level: levelContext(performance.level),
-        status: '今日紀錄尚待更新',
-        note: '目前顯示前一日資料；今日紀錄將於下次更新後納入。',
-        updated: updatedDate ? `資料更新：${updatedDate}` : '資料每日更新一次'
+        status: '近 90 天內個人最佳有效紀錄',
+        note: '同齡參考資料更新中，目前使用上次完成更新的資料。',
+        updated: referenceUpdate
       },
       insufficient: {
         label: '同齡互動參考',
@@ -177,7 +184,7 @@
         level: levelContext(performance.level),
         status: '同條件參考資料累積中',
         note: '已有有效完成紀錄，待參考資料足夠後顯示。',
-        updated: updatedDate ? `資料更新：${updatedDate}` : '資料每日更新一次'
+        updated: referenceUpdate
       },
       'missing-age': {
         label: '同齡互動參考',
@@ -185,7 +192,7 @@
         level: levelContext(performance.level),
         status: '暫時無法建立同齡參考',
         note: '目前缺少年齡區間資料，暫無法產生參考結果。',
-        updated: updatedDate ? `資料更新：${updatedDate}` : '資料每日更新一次'
+        updated: referenceUpdate
       },
       delayed: {
         label: '你的綜合表現',
@@ -193,9 +200,9 @@
         level: levelContext(performance.level),
         status: '資料更新稍有延遲',
         note: '目前顯示最近一次成功更新的參考結果。',
-        updated: updatedDate ? `目前顯示 ${updatedDate} 資料` : '資料更新稍有延遲'
+        updated: updatedDate ? referenceUpdate : '同齡參考資料更新稍有延遲'
       }
-    }[prState];
+    }[hasRecentRecords ? prState : 'no-record'];
 
     $('peer-result-label').textContent = view.label;
     $('peer-result-copy').innerHTML = view.result;
@@ -203,15 +210,22 @@
     $('peer-status-text').textContent = view.status;
     $('peer-note-text').textContent = view.note;
     $('peer-updated').textContent = view.updated;
+    $('peer-updated').hidden = !view.updated;
+    $('peer-status-text').parentElement.hidden = !view.status;
   }
 
-  function renderChart(game){
+  function renderChart(game, newestFirst){
     const chart = $('record-chart');
-    const records = recentRecords(game).reverse();
+    const records = [...newestFirst].reverse();
+    $('chart-order-hint').hidden = !records.length;
+    $('record-comparison-note').hidden = !records.length;
     if(!records.length){
-      chart.innerHTML = '<title>近期完成時間折線圖</title><text x="180" y="110" text-anchor="middle" fill="#94a3b8">最近三個月沒有完成紀錄</text>';
+      chart.closest('.record-chart-scroll').hidden = true;
+      $('chart-empty').hidden = false;
       return;
     }
+    chart.closest('.record-chart-scroll').hidden = false;
+    $('chart-empty').hidden = true;
 
     const width = 360;
     const height = 180;
@@ -224,7 +238,12 @@
     const minValue = Math.max(0, Math.floor((rawMin - 10) / 10) * 10);
     const maxValue = Math.ceil((rawMax + 10) / 10) * 10;
     const range = Math.max(10, maxValue - minValue);
-    const xAt = index => padding.left + (records.length === 1 ? plotWidth / 2 : (plotWidth * index) / (records.length - 1));
+    const firstPointX = padding.left + 12;
+    const lastPointX = width - padding.right;
+    const xAt = index => {
+      if(records.length === 1) return padding.left + plotWidth / 2;
+      return firstPointX + (lastPointX - firstPointX) * index / (records.length - 1);
+    };
     const yAt = value => padding.top + ((maxValue - value) / range) * plotHeight;
     const color = chartColors[game.accent] || chartColors.emerald;
 
@@ -249,19 +268,18 @@
     }).join('');
 
     chart.innerHTML = `
-      <title id="chart-title">${safe(game.name)}最近十次完成時間折線圖</title>
-      <desc id="chart-description">顯示最近三個月內最多十筆完成秒數，每個資料點皆標示挑戰等級，右側為最近一次。</desc>
+      <title id="chart-title">${safe(game.name)}近期完成時間折線圖</title>
+      <desc id="chart-description">近 90 天，最多顯示最新 10 筆完成紀錄。每筆標示挑戰等級，從左到右由較早到最近。</desc>
       ${grid}
       <polyline class="chart-line" points="${points}" stroke="${color}"></polyline>
       ${dots}
       <text class="chart-order-label" x="${padding.left}" y="${height - 10}" text-anchor="start">較早</text>
       <text class="chart-order-label" x="${width - padding.right}" y="${height - 10}" text-anchor="end">最近</text>
     `;
-    chart.setAttribute('aria-label', `${game.name}最近三個月內最多十筆完成秒數，每筆皆標示挑戰等級，右側為最近一次`);
   }
 
-  function renderList(game){
-    const list = recentRecords(game);
+  function renderList(list){
+    $('record-list-header').hidden = !list.length;
     $('record-list').innerHTML = list.length ? list.map(record => {
       const completed = formatRecordTime(record);
       return `
@@ -270,23 +288,24 @@
         <span class="level-badge">${safe(levelFull(record.level))}</span>
         <strong>${safe(record.seconds)} <span>秒</span></strong>
       </article>`;
-    }).join('') : '<p class="record-empty">最近三個月沒有完成紀錄</p>';
+    }).join('') : `<p class="record-empty">${emptyCopy}</p>`;
   }
 
   function renderGame(){
     const game = games.find(item => item.id === selectedGameId);
     if(!game) return;
-    const sourceRecords = prState === 'no-record' ? [] : game.records;
-    const records = Array.isArray(sourceRecords) ? [...sourceRecords].sort((a, b) => recordTimestamp(b) - recordTimestamp(a)) : [];
-    const latest = records.find(isCompleted);
+    const records = Array.isArray(game.records) ? game.records : [];
+    const completed = records.filter(isCompleted).sort((a, b) => recordTimestamp(b) - recordTimestamp(a));
+    const latest = completed[0];
+    const recent = recentRecords(completed);
     $('selected-game-name').textContent = game.name;
     $('selected-game-icon').className = `selected-game-icon accent-${game.accent || 'emerald'}`;
     $('selected-game-icon').innerHTML = `<i class="fa-solid ${safe(game.icon)}"></i>`;
     $('latest-level').textContent = latest ? levelFull(latest.level) : '尚無紀錄';
     $('challenge-count').textContent = game.totalChallenges ?? records.length;
-    renderRecentPerformance(game);
-    renderChart({ ...game, records });
-    renderList({ ...game, records });
+    renderRecentPerformance(game, recent.length > 0);
+    renderChart(game, recent);
+    renderList(recent);
   }
 
   function renderBadges(){

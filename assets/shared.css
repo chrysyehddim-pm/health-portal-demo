@@ -1001,6 +1001,9 @@ body[data-page="home"] #health-articles .truncate {
   padding: 0 8px 2px;
 }
 #record-chart { display: block; width: 100%; height: auto; }
+.game-record-panel [hidden] { display: none; }
+#chart-empty { margin: 0 12px 12px; }
+.peer-result-label:empty { display: none; }
 .chart-grid { stroke: #e2e8f0; stroke-width: 1; stroke-dasharray: 4 5; }
 .chart-axis-label { fill: #64748b; font-size: 16px; font-weight: 700; }
 .chart-line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
